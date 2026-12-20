@@ -92,3 +92,9 @@ button:active{transform:scale(.96);filter:brightness(1.35)}
  #actions button{min-height:42px}
  #actions #jump{min-height:48px}
 }
+
+#asset-credit{
+ position:absolute;z-index:4;right:12px;bottom:5px;
+ color:#d9eaf4aa;font-size:8px;letter-spacing:.3px;
+ text-shadow:0 1px 4px #000;pointer-events:none
+}

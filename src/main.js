@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import './style.css';
 
 const $ = id => document.getElementById(id);
@@ -16,6 +17,9 @@ let verticalVelocity=0,onGround=true;
 let doorOpen=false,insideLab=false;
 let walkTime=0,lastTime=0,messageTimer;
 const apparatus=[];
+let characterMixer=null;
+let characterActions={};
+let currentCharacterAction='Idle';
 
 function material(color,roughness=.8,metalness=0){
   return new THREE.MeshStandardMaterial({color,roughness,metalness});
@@ -327,39 +331,99 @@ function limb(root,x,y,upper,lower,color){
 
   return {pivot:p,lower:lo};
 }
+
 function createPlayer(){
-  const root=new THREE.Group();
+  const root = new THREE.Group();
+  root.position.set(0,0,5.5);
   scene.add(root);
 
-  const skin='#a96f55';
-  const shirt='#246b91';
-  const pants='#243548';
+  const loader = new GLTFLoader();
 
-  capsule(root,.25,.53,shirt,0,1.22,0);
-  box(root,.43,.13,.25,'#174b69',0,1.47,0);
-  cylinder(root,.105,.11,.16,skin,0,1.62,0,12);
+  loader.load(
+    '/models/casual-man.glb',
+    gltf => {
+      const model = gltf.scene;
 
-  sphere(root,.205,skin,0,1.88,0,1,20);
-  sphere(root,.207,'#18232b',0,2.015,-.025,.86,18);
-  sphere(root,.06,skin,-.2,1.86,0);
-  sphere(root,.06,skin,.2,1.86,0);
-  sphere(root,.018,'#101820',-.073,1.9,.18);
-  sphere(root,.018,'#101820',.073,1.9,.18);
+      const bounds = new THREE.Box3().setFromObject(model);
+      const size = new THREE.Vector3();
+      const center = new THREE.Vector3();
+      bounds.getSize(size);
+      bounds.getCenter(center);
 
-  const leftArm=limb(root,-.29,1.43,.39,.37,shirt);
-  const rightArm=limb(root,.29,1.43,.39,.37,shirt);
-  const leftLeg=limb(root,-.12,.83,.49,.44,pants);
-  const rightLeg=limb(root,.12,.83,.49,.44,pants);
+      const targetHeight = 1.78;
+      const scale = targetHeight / Math.max(size.y,0.01);
+      model.scale.setScalar(scale);
 
-  box(root,.2,.12,.34,'#101820',-.12,-.09,.08);
-  box(root,.2,.12,.34,'#101820',.12,-.09,.08);
+      model.position.x = -center.x * scale;
+      model.position.z = -center.z * scale;
+      model.position.y = -bounds.min.y * scale;
 
-  root.userData.limbs={leftArm,rightArm,leftLeg,rightLeg};
-  root.position.set(0,0,5.5);
+      model.traverse(obj => {
+        if(obj.isMesh){
+          obj.castShadow = true;
+          obj.receiveShadow = true;
+          if(obj.material){
+            const materials = Array.isArray(obj.material)
+              ? obj.material : [obj.material];
+            materials.forEach(m => {
+              m.needsUpdate = true;
+            });
+          }
+        }
+      });
+
+      root.add(model);
+
+      characterMixer = new THREE.AnimationMixer(model);
+      characterActions = {};
+
+      const findClip = name =>
+        gltf.animations.find(c =>
+          c.name.toLowerCase() === name.toLowerCase()
+        );
+
+      ['Idle','Walk','Run'].forEach(name => {
+        const clip = findClip(name);
+        if(clip){
+          const action = characterMixer.clipAction(clip);
+          action.setLoop(THREE.LoopRepeat,Infinity);
+          characterActions[name] = action;
+        }
+      });
+
+      if(!characterActions.Idle && gltf.animations.length){
+        characterActions.Idle =
+          characterMixer.clipAction(gltf.animations[0]);
+      }
+
+      if(characterActions.Idle){
+        characterActions.Idle.play();
+      }
+
+      console.log(
+        'PLAYER MODEL READY',
+        gltf.animations.map(a=>a.name)
+      );
+    },
+    progress => {
+      if(progress.total){
+        console.log(
+          'Character loading:',
+          Math.round(progress.loaded/progress.total*100)+'%'
+        );
+      }
+    },
+    error => {
+      console.error('Character GLB loading failed:',error);
+      showMessage('3D character could not load. Check model file.');
+    }
+  );
+
   return root;
 }
 
 /* LIGHTING AND WORLD */
+
 function initWorld(){
   scene=new THREE.Scene();
   scene.background=new THREE.Color('#91b9cf');
@@ -552,7 +616,7 @@ function animate(now){
       player.position.z=THREE.MathUtils.clamp(nz,-14.1,34);
     }
 
-    player.rotation.y=Math.atan2(fx,-fz);
+    player.rotation.y=Math.atan2(fx,fz);
     walkTime+=dt*(runHeld?13:9);
   }
 
@@ -564,14 +628,24 @@ function animate(now){
     onGround=true;
   }
 
-  const L=player.userData.limbs;
-  const swing=moving?Math.sin(walkTime)*.58:0;
-  L.leftLeg.pivot.rotation.x=swing;
-  L.rightLeg.pivot.rotation.x=-swing;
-  L.leftArm.pivot.rotation.x=-swing*.75;
-  L.rightArm.pivot.rotation.x=swing*.75;
-  L.leftLeg.lower.rotation.x=moving?Math.max(0,-Math.sin(walkTime))*.65:0;
-  L.rightLeg.lower.rotation.x=moving?Math.max(0,Math.sin(walkTime))*.65:0;
+  if(characterMixer){
+    const wanted = moving
+      ? (runHeld ? 'Run' : 'Walk')
+      : 'Idle';
+
+    const next =
+      characterActions[wanted] ||
+      characterActions.Idle;
+
+    if(next && currentCharacterAction !== wanted){
+      const previous = characterActions[currentCharacterAction];
+      next.reset().fadeIn(.2).play();
+      if(previous) previous.fadeOut(.2);
+      currentCharacterAction = wanted;
+    }
+
+    characterMixer.update(dt);
+  }
 
   const previous=insideLab;
   insideLab=player.position.z<-5.2;
