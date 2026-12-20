@@ -29,6 +29,38 @@
 
   <div id="loading">LOADING 3D WORLD...</div>
 </div>
+
+<script>
+(function () {
+  const showError = (message) => {
+    const box = document.getElementById('loading');
+    if (box) {
+      box.style.display = 'grid';
+      box.style.zIndex = '99999';
+      box.style.padding = '20px';
+      box.style.textAlign = 'center';
+      box.style.color = '#ffb4a8';
+      box.textContent = '3D START ERROR: ' + message;
+    }
+  };
+
+  window.addEventListener('error', function(e) {
+    showError(e.message || 'JavaScript error');
+  });
+
+  window.addEventListener('unhandledrejection', function(e) {
+    showError(String(e.reason || 'Module loading error'));
+  });
+
+  setTimeout(function() {
+    const box = document.getElementById('loading');
+    if (box && getComputedStyle(box).display !== 'none') {
+      showError('3D engine did not finish starting. Please report this screen.');
+    }
+  }, 25000);
+})();
+</script>
+
 <script type="module" src="/src/main.js"></script>
 </body>
 </html>
