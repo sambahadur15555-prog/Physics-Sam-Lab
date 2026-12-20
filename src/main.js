@@ -17,6 +17,7 @@ let verticalVelocity=0,onGround=true;
 let doorOpen=false,insideLab=false;
 let walkTime=0,lastTime=0,messageTimer;
 const apparatus=[];
+const worldColliders=[];
 let characterMixer=null;
 let characterActions={};
 let currentCharacterAction='Idle';
@@ -108,6 +109,9 @@ function makeTree(x,z,s=1){
   sphere(g,.92,'#286747',0,1.72,0);
   sphere(g,.62,'#397e4c',-.48,1.95,.12);
   sphere(g,.58,'#2a6842',.48,1.92,-.12);
+  worldColliders.push({
+    type:'circle', x:x, z:z, radius:.72*s+.42
+  });
 }
 function makeBush(x,z,s=1){
   const g=new THREE.Group();
@@ -127,6 +131,9 @@ function makeRock(x,z,s=1){
   m.rotation.y=x;
   m.castShadow=true;
   scene.add(m);
+  worldColliders.push({
+    type:'circle', x:x, z:z, radius:.48*s+.42
+  });
 }
 function addLandscape(){
   for(let row=0;row<3;row++){
@@ -197,11 +204,13 @@ function addSign(label,x,y,z){
 }
 
 /* LAB EQUIPMENT */
+
 function makeBench(x,z,index){
   const g=new THREE.Group();
   g.position.set(x,0,z);
   scene.add(g);
 
+  // Common laboratory table
   box(g,2.7,.14,1.15,'#805b3e',0,1.02,0);
   box(g,2.72,.045,1.18,'#b58a5d',0,1.11,0);
 
@@ -211,50 +220,115 @@ function makeBench(x,z,index){
     }
   }
 
-  cylinder(g,.055,.055,.85,'#aebdca',-.82,1.58,0,12);
-  cylinder(g,.29,.29,.08,'#8299a8',-.82,1.18,0,20);
+  // Physical equipment differs at every station
+  if(index===0){
+    // SPRING AND HOOKE'S LAW
+    box(g,.12,.12,.12,'#d8e5ed',-.85,1.22,0);
+    cylinder(g,.035,.035,.62,'#b9c7d0',-.85,1.57,0,12);
 
-  for(let i=0;i<8;i++){
-    const ring=new THREE.Mesh(
-      new THREE.TorusGeometry(.15,.018,7,22),
-      material('#e7b34a',.3,.55)
+    for(let i=0;i<10;i++){
+      const ring=new THREE.Mesh(
+        new THREE.TorusGeometry(.14,.018,8,24),
+        material('#eab84d',.3,.55)
+      );
+      ring.position.set(-.85,1.32+i*.055,0);
+      g.add(ring);
+    }
+
+    box(g,.12,.34,.12,'#e0a43b',-.85,.99,0);
+    box(g,.42,.06,.28,'#344c5e',.55,1.22,0);
+    cylinder(g,.035,.035,.45,'#dce8ed',.55,1.46,0,12);
+    box(g,.04,.35,.04,'#e8f2f5',.55,1.7,0);
+
+    apparatus.push({
+      position:new THREE.Vector3(x,0,z),
+      name:"SPRING & HOOKE'S LAW",
+      description:"Measure spring extension, force and spring constant k. Experiment: F = kx."
+    });
+
+  }else if(index===1){
+    // OPTICS: RAY BOX, LENS AND PRISM
+    box(g,.42,.18,.34,'#263b4c',-.85,1.24,0);
+    box(g,.3,.08,.23,'#f1d06c',-.85,1.35,0);
+
+    const prism=new THREE.Mesh(
+      new THREE.CylinderGeometry(.23,.23,.34,3,1),
+      new THREE.MeshPhysicalMaterial({
+        color:'#8edcff',roughness:.12,
+        transparent:true,opacity:.68
+      })
     );
-    ring.position.set(-.82,1.92+i*.07,0);
-    g.add(ring);
+    prism.rotation.z=Math.PI/2;
+    prism.position.set(.05,1.45,0);
+    prism.castShadow=true;
+    g.add(prism);
+
+    const lens=new THREE.Mesh(
+      new THREE.SphereGeometry(.25,24,16),
+      new THREE.MeshPhysicalMaterial({
+        color:'#9ce4ff',roughness:.08,
+        transparent:true,opacity:.72
+      })
+    );
+    lens.scale.set(.28,1.5,.8);
+    lens.position.set(.85,1.48,0);
+    g.add(lens);
+
+    cylinder(g,.035,.035,.45,'#b6c5ce',-.1,1.48,.38,12);
+    box(g,.55,.045,.08,'#344c5e',.8,1.2,.36);
+
+    apparatus.push({
+      position:new THREE.Vector3(x,0,z),
+      name:"OPTICS & REFRACTION",
+      description:"Study light rays, prism refraction, convex lens and focal length."
+    });
+
+  }else{
+    // ELECTRICITY: BATTERY, SWITCH AND CIRCUIT
+    box(g,.38,.42,.28,'#344b5b',-.85,1.4,0);
+    box(g,.22,.08,.22,'#d8e5ed',-.85,1.64,0);
+    box(g,.12,.12,.12,'#e4b34c',-.85,1.69,0);
+
+    box(g,.5,.24,.3,'#263b4c',0,1.32,0);
+    box(g,.28,.05,.2,'#d7e6ed',0,1.47,0);
+    cylinder(g,.035,.035,.28,'#e8b64f',0,1.62,0,12);
+
+    for(const xx of [-.85,0,.85]){
+      const bulb=new THREE.Mesh(
+        new THREE.SphereGeometry(.13,16,12),
+        new THREE.MeshStandardMaterial({
+          color:'#ffe38a',emissive:'#8b5b12',
+          emissiveIntensity:.7
+        })
+      );
+      bulb.position.set(xx,1.72,.35);
+      g.add(bulb);
+    }
+
+    // Circuit wires
+    const wireMat=material('#d3a44b',.35,.45);
+    const wire1=new THREE.Mesh(
+      new THREE.TorusGeometry(.38,.018,8,28,Math.PI),
+      wireMat
+    );
+    wire1.rotation.z=Math.PI;
+    wire1.position.set(-.42,1.36,-.28);
+    g.add(wire1);
+
+    apparatus.push({
+      position:new THREE.Vector3(x,0,z),
+      name:"ELECTRIC CIRCUITS",
+      description:"Explore cells, switches, bulbs, current, voltage and resistance. Use V = IR."
+    });
   }
 
-  cylinder(g,.19,.22,.08,'#4b8195',0,1.2,0,20);
-  cylinder(g,.11,.11,.5,'#a8dce9',0,1.48,0,20);
-  cylinder(g,.105,.105,.018,'#4c9fc2',0,1.32,0,20);
-
-  box(g,.55,.07,.35,'#455b6a',.83,1.2,0);
-  cylinder(g,.045,.045,.55,'#b6c5ce',.83,1.48,0,12);
-
-  const lens=new THREE.Mesh(
-    new THREE.SphereGeometry(.2,20,14),
-    new THREE.MeshPhysicalMaterial({
-      color:'#8edbff',roughness:.08,metalness:.05,
-      transparent:true,opacity:.78
-    })
-  );
-  lens.position.set(.83,1.8,0);
-  lens.scale.set(.45,1,.35);
-  g.add(lens);
-
-  const names=[
-    'SPRING & HOOKE’S LAW',
-    'MEASUREMENT STATION',
-    'OPTICS & REFRACTION'
-  ];
-  const descriptions=[
-    'Explore F = kx and measure spring extension.',
-    'Record measurements and calculate uncertainty.',
-    'Investigate refraction and focal length.'
-  ];
-  apparatus.push({
-    position:new THREE.Vector3(x,0,z),
-    name:names[index],
-    description:descriptions[index]
+  // Expanded table collision boundary
+  worldColliders.push({
+    type:'box',
+    minX:x-1.52,
+    maxX:x+1.52,
+    minZ:z-.88,
+    maxZ:z+.88
   });
 }
 
@@ -373,6 +447,72 @@ function createPlayer(){
       });
 
       root.add(model);
+
+      // Facial details, positioned on the +Z-facing head
+      const face = new THREE.Group();
+      face.position.set(
+        0,
+        1.61,
+        (bounds.max.z-center.z)*scale + .012
+      );
+
+      const eyeWhite = new THREE.MeshStandardMaterial({
+        color:'#f7f5ed',roughness:.45
+      });
+      const irisMat = new THREE.MeshStandardMaterial({
+        color:'#33251d',roughness:.35
+      });
+      const skinMat = new THREE.MeshStandardMaterial({
+        color:'#b77c5c',roughness:.8
+      });
+      const mouthMat = new THREE.MeshStandardMaterial({
+        color:'#633d36',roughness:.7
+      });
+
+      function faceSphere(x,y,z,r,mat,sx=1,sy=1,sz=1){
+        const m=new THREE.Mesh(
+          new THREE.SphereGeometry(r,14,10),mat
+        );
+        m.position.set(x,y,z);
+        m.scale.set(sx,sy,sz);
+        face.add(m);
+      }
+
+      // Eyes, pupils, eyebrows, nose, ears and mouth
+      for(const side of [-1,1]){
+        faceSphere(side*.061,.015,.035,.034,eyeWhite,1,.72,.45);
+        faceSphere(side*.061,.015,.052,.018,irisMat,1,.85,.5);
+        faceSphere(side*.061,.065,.026,.027,mouthMat,1,.22,.45);
+        faceSphere(side*.145,-.005,-.005,.052,skinMat,.48,1,.7);
+      }
+
+      faceSphere(0,-.045,.075,.038,skinMat,.65,1.15,.75);
+      faceSphere(0,-.112,.043,.052,mouthMat,1.2,.22,.35);
+      root.add(face);
+
+      // Floating identity label
+      const labelCanvas=document.createElement('canvas');
+      labelCanvas.width=256;
+      labelCanvas.height=80;
+      const labelCtx=labelCanvas.getContext('2d');
+      labelCtx.fillStyle='#eaf8ff';
+      labelCtx.font='bold 48px Arial';
+      labelCtx.textAlign='center';
+      labelCtx.textBaseline='middle';
+      labelCtx.shadowColor='#001522';
+      labelCtx.shadowBlur=8;
+      labelCtx.fillText('SAM',128,40);
+
+      const labelTexture=new THREE.CanvasTexture(labelCanvas);
+      labelTexture.colorSpace=THREE.SRGBColorSpace;
+      const label=new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map:labelTexture,transparent:true,depthTest:false
+        })
+      );
+      label.position.set(0,2.12,0);
+      label.scale.set(.72,.23,1);
+      root.add(label);
 
       characterMixer = new THREE.AnimationMixer(model);
       characterActions = {};
@@ -582,12 +722,34 @@ function interact(){
     if(d<3.1&&d<dist){nearest=a;dist=d;}
   }
   if(nearest){
-    showMessage(nearest.name+' | '+nearest.description);
+    showMessage('SAM LAB · '+nearest.name+' | '+nearest.description);
   }else if(insideLab){
     showMessage('Move close to a laboratory station and press INTERACT.');
   }else{
     showMessage('Follow the path to the Physics Lab entrance.');
   }
+}
+
+
+function blockedAt(x,z){
+  const playerRadius=.43;
+
+  for(const c of worldColliders){
+    if(c.type==='circle'){
+      const dx=x-c.x;
+      const dz=z-c.z;
+      const r=c.radius+playerRadius;
+      if(dx*dx+dz*dz<r*r)return true;
+    }else if(c.type==='box'){
+      if(
+        x>c.minX-playerRadius &&
+        x<c.maxX+playerRadius &&
+        z>c.minZ-playerRadius &&
+        z<c.maxZ+playerRadius
+      )return true;
+    }
+  }
+  return false;
 }
 
 /* GAME LOOP */
@@ -612,8 +774,21 @@ function animate(now){
     const inside=doorOpen&&nz<=-5.25&&nz>-14.1&&Math.abs(nx)<5.55;
 
     if(outside||doorway||inside){
-      player.position.x=THREE.MathUtils.clamp(nx,-5.55,5.55);
-      player.position.z=THREE.MathUtils.clamp(nz,-14.1,34);
+      const safeX=THREE.MathUtils.clamp(nx,-5.55,5.55);
+      const safeZ=THREE.MathUtils.clamp(nz,-14.1,34);
+
+      // Try full movement first, then slide along the obstacle
+      if(!blockedAt(safeX,safeZ)){
+        player.position.x=safeX;
+        player.position.z=safeZ;
+      }else{
+        if(!blockedAt(safeX,player.position.z)){
+          player.position.x=safeX;
+        }
+        if(!blockedAt(player.position.x,safeZ)){
+          player.position.z=safeZ;
+        }
+      }
     }
 
     player.rotation.y=Math.atan2(fx,fz);
