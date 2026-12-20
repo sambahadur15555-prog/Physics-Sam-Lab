@@ -2,24 +2,22 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#07111c">
-<title>Physics Sam Lab | Realistic 3D</title>
+<title>Physics Sam Lab 3D</title>
 </head>
 <body>
 <div id="game">
   <div id="hud">
     <div id="brand">PHYSICS <b>SAM LAB</b></div>
-    <div id="status">OPEN WORLD · EXPLORATION</div>
+    <div id="status">3D WORLD</div>
     <button id="interact">INTERACT</button>
   </div>
 
   <div id="crosshair">+</div>
 
   <div id="controls">
-    <div id="joy">
-      <div id="knob"></div>
-    </div>
+    <div id="joy"><div id="knob"></div></div>
     <div id="actions">
       <button id="run">RUN</button>
       <button id="jump">JUMP</button>
@@ -27,40 +25,26 @@
     </div>
   </div>
 
-  <div id="loading">LOADING 3D WORLD...</div>
+  <div id="loading">LOADING PHYSICS WORLD...</div>
+  <div id="message" class="hidden"></div>
 </div>
 
 <script>
-(function () {
-  const showError = (message) => {
-    const box = document.getElementById('loading');
-    if (box) {
-      box.style.display = 'grid';
-      box.style.zIndex = '99999';
-      box.style.padding = '20px';
-      box.style.textAlign = 'center';
-      box.style.color = '#ffb4a8';
-      box.textContent = '3D START ERROR: ' + message;
-    }
-  };
-
-  window.addEventListener('error', function(e) {
-    showError(e.message || 'JavaScript error');
-  });
-
-  window.addEventListener('unhandledrejection', function(e) {
-    showError(String(e.reason || 'Module loading error'));
-  });
-
-  setTimeout(function() {
-    const box = document.getElementById('loading');
-    if (box && getComputedStyle(box).display !== 'none') {
-      showError('3D engine did not finish starting. Please report this screen.');
-    }
-  }, 25000);
-})();
+window.addEventListener('error', function(e) {
+  const el = document.getElementById('loading');
+  if (el) {
+    el.style.display = 'grid';
+    el.textContent = 'ERROR: ' + (e.message || 'JavaScript error');
+  }
+});
+window.addEventListener('unhandledrejection', function(e) {
+  const el = document.getElementById('loading');
+  if (el) {
+    el.style.display = 'grid';
+    el.textContent = 'ERROR: ' + String(e.reason || 'Module error');
+  }
+});
 </script>
-
 <script type="module" src="/src/main.js"></script>
 </body>
 </html>
