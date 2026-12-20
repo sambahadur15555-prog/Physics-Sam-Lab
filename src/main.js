@@ -12,6 +12,7 @@ const ui = {
 
 let scene,camera,renderer,player,doorPivot;
 let yaw=0,pitch=.2,cameraDistance=6;
+let cameraYaw=Math.PI,cameraPitch=.32,cameraZoom=6;
 let cameraMode=0;
 const cameraModes=['REAR','FRONT','TOP','DRONE'];
 let moveX=0,moveY=0,runHeld=false;
@@ -101,20 +102,40 @@ function createTerrain(){
 }
 
 /* ENVIRONMENT */
+
 function makeTree(x,z,s=1){
   const g=new THREE.Group();
   g.position.set(x,0,z);
   g.scale.setScalar(s);
   scene.add(g);
 
-  cylinder(g,.18,.25,1.65,'#5c3e2c',0,.72,0,9);
-  sphere(g,.92,'#286747',0,1.72,0);
-  sphere(g,.62,'#397e4c',-.48,1.95,.12);
-  sphere(g,.58,'#2a6842',.48,1.92,-.12);
+  const bark=material('#60402b',1);
+  const trunk=new THREE.Mesh(
+    new THREE.CylinderGeometry(.14,.24,1.8,12),bark
+  );
+  trunk.position.y=.85;
+  trunk.castShadow=true;
+  g.add(trunk);
+
+  const greens=['#1e583b','#286b43','#347b4b','#245f3d'];
+  for(let i=0;i<11;i++){
+    const leaf=new THREE.Mesh(
+      new THREE.IcosahedronGeometry(.48+(i%3)*.10,2),
+      material(greens[i%greens.length],1)
+    );
+    const a=i*Math.PI*2/11;
+    leaf.position.set(Math.cos(a)*.42,
+      1.85+(i%3)*.16,Math.sin(a)*.42);
+    leaf.scale.set(1,1.05,.95);
+    leaf.castShadow=true;
+    g.add(leaf);
+  }
+
   worldColliders.push({
-    type:'circle', x:x, z:z, radius:.72*s+.42
+    type:'circle',x,z,radius:.78*s+.42
   });
 }
+
 function makeBush(x,z,s=1){
   const g=new THREE.Group();
   g.position.set(x,.05,z);
@@ -516,149 +537,139 @@ function limb(root,x,y,upper,lower,color){
   return {pivot:p,lower:lo};
 }
 
+
 function createPlayer(){
-  const root = new THREE.Group();
+  const root=new THREE.Group();
   root.position.set(0,0,5.5);
   scene.add(root);
 
-  const loader = new GLTFLoader();
+  const mat=c=>new THREE.MeshStandardMaterial({color:c,roughness:.82});
+  const skin=mat('#ad7458');
+  const teal=mat('#07585a');
+  const darkTeal=mat('#063e43');
+  const stripe=mat('#b7d1ce');
+  const pants=mat('#172333');
+  const white=mat('#e9ece9');
+  const sole=mat('#18212a');
+  const hair=mat('#17191a');
+  const eye=mat('#f5f0e9');
+  const iris=mat('#30221a');
+  const mouth=mat('#693b36');
 
-  loader.load(
-    '/models/casual-man.glb',
-    gltf => {
-      const model = gltf.scene;
+  function mesh(parent,geo,material,x,y,z){
+    const m=new THREE.Mesh(geo,material);
+    m.position.set(x,y,z);
+    m.castShadow=true;
+    m.receiveShadow=true;
+    parent.add(m);
+    return m;
+  }
+  function ball(parent,r,material,x,y,z,sx=1,sy=1,sz=1){
+    const m=mesh(parent,new THREE.SphereGeometry(r,18,14),
+      material,x,y,z);
+    m.scale.set(sx,sy,sz);
+    return m;
+  }
+  function block(parent,w,h,d,material,x,y,z){
+    return mesh(parent,new THREE.BoxGeometry(w,h,d),
+      material,x,y,z);
+  }
 
-      const bounds = new THREE.Box3().setFromObject(model);
-      const size = new THREE.Vector3();
-      const center = new THREE.Vector3();
-      bounds.getSize(size);
-      bounds.getCenter(center);
+  // Dark trousers and white shoes
+  const legs=[],arms=[];
+  for(const side of [-1,1]){
+    const leg=new THREE.Group();
+    leg.position.set(side*.115,.88,0);
+    root.add(leg);
+    block(leg,.205,.70,.24,pants,0,-.34,0);
+    block(leg,.025,.61,.255,stripe,side*.085,-.34,.005);
+    block(leg,.22,.10,.27,pants,0,-.70,0);
+    block(leg,.24,.14,.39,white,0,-.78,.07);
+    block(leg,.245,.04,.40,sole,0,-.86,.07);
+    legs.push(leg);
+  }
 
-      const targetHeight = 1.78;
-      const scale = targetHeight / Math.max(size.y,0.01);
-      model.scale.setScalar(scale);
+  // Teal jacket torso
+  const torso=new THREE.Group();
+  torso.position.y=1.18;
+  root.add(torso);
+  const body=mesh(torso,
+    new THREE.CapsuleGeometry(.235,.42,6,16),
+    teal,0,.16,0);
+  body.scale.set(1.08,1.02,.75);
 
-      model.position.x = -center.x * scale;
-      model.position.z = -center.z * scale;
-      model.position.y = -bounds.min.y * scale;
+  for(const side of [-1,1]){
+    ball(torso,.15,teal,side*.23,.37,0,1.1,.8,.8);
+    block(torso,.095,.30,.035,stripe,
+      side*.245,.38,.155);
+  }
+  block(torso,.28,.11,.20,darkTeal,0,.43,.01);
+  block(torso,.018,.52,.018,mat('#c5d0cd'),0,.12,.177);
 
-      model.traverse(obj => {
-        if(obj.isMesh){
-          obj.castShadow = true;
-          obj.receiveShadow = true;
-          if(obj.material){
-            const materials = Array.isArray(obj.material)
-              ? obj.material : [obj.material];
-            materials.forEach(m => {
-              m.needsUpdate = true;
-            });
-          }
-        }
-      });
+  for(let i=0;i<4;i++){
+    ball(torso,.012,mat('#d5d9d5'),0,-.02+i*.095,.19);
+  }
 
-      root.add(model);
+  // Arms and hands
+  for(const side of [-1,1]){
+    const arm=new THREE.Group();
+    arm.position.set(side*.29,1.48,0);
+    root.add(arm);
+    const upper=mesh(arm,
+      new THREE.CapsuleGeometry(.085,.34,5,12),
+      teal,0,-.22,0);
+    upper.rotation.z=side*-.08;
+    mesh(arm,new THREE.CylinderGeometry(.082,.09,.10,12),
+      darkTeal,0,-.43,0);
+    ball(arm,.075,skin,0,-.52,.01);
+    arms.push(arm);
+  }
 
-      // Attach facial features directly to the actual head bone
-      model.updateMatrixWorld(true);
-      let headBone=null;
-      model.traverse(obj=>{
-        if(obj.isBone && /head/i.test(obj.name) && !headBone){
-          headBone=obj;
-        }
-      });
+  // Neck and head
+  mesh(root,new THREE.CylinderGeometry(.085,.10,.16,16),
+    skin,0,1.56,0);
 
-      if(headBone){
-        const face=new THREE.Group();
-        const invScale=1/Math.max(scale,.001);
-        face.position.set(0,.035*invScale,.075*invScale);
+  const head=new THREE.Group();
+  head.position.set(0,1.79,0);
+  root.add(head);
 
-        const skinMat=new THREE.MeshStandardMaterial({
-          color:'#b77c5c',roughness:.8
-        });
-        const eyeMat=new THREE.MeshStandardMaterial({
-          color:'#f7f5ed',roughness:.4
-        });
-        const irisMat=new THREE.MeshStandardMaterial({
-          color:'#30251e',roughness:.35
-        });
-        const browMat=new THREE.MeshStandardMaterial({
-          color:'#382820',roughness:.8
-        });
-        const mouthMat=new THREE.MeshStandardMaterial({
-          color:'#653b35',roughness:.8
-        });
+  const skull=ball(head,.20,skin,0,0,0,1,1.25,.92);
+  ball(head,.09,skin,-.105,-.075,.09,1,.95,.8);
+  ball(head,.09,skin,.105,-.075,.09,1,.95,.8);
 
-        function feature(x,y,z,r,mat,sx=1,sy=1,sz=1){
-          const m=new THREE.Mesh(
-            new THREE.SphereGeometry(r*invScale,14,10),mat
-          );
-          m.position.set(x*invScale,y*invScale,z*invScale);
-          m.scale.set(sx,sy,sz);
-          face.add(m);
-        }
+  for(const side of [-1,1]){
+    ball(head,.043,skin,side*.205,-.015,0,1,1.4,1);
+    ball(head,.043,eye,side*.078,.035,.158,1,.62,.42);
+    ball(head,.018,iris,side*.078,.035,.176,1,1,.55);
+    const brow=block(head,.065,.012,.018,hair,
+      side*.078,.078,.158);
+    brow.rotation.z=side*-.08;
+  }
 
-        for(const side of [-1,1]){
-          feature(side*.052,.012,.040,.025,eyeMat,1,.75,.5);
-          feature(side*.052,.012,.058,.013,irisMat,1,.9,.5);
-          feature(side*.052,.050,.032,.024,browMat,1,.25,.5);
-          feature(side*.132,-.008,-.005,.045,skinMat,.48,1,.8);
-        }
+  ball(head,.030,skin,0,-.005,.185,.9,1.6,1.4);
+  ball(head,.052,mouth,0,-.105,.163,1,.22,.25);
 
-        feature(0,-.025,.075,.029,skinMat,.7,1.2,.8);
-        feature(0,-.085,.050,.040,mouthMat,1.15,.22,.5);
+  // Thick curly black hair
+  ball(head,.205,hair,0,.145,-.005,1.02,.70,.98);
+  for(let i=0;i<24;i++){
+    const a=i*2.399;
+    const r=.12+(i%4)*.018;
+    ball(head,.052+(i%3)*.007,hair,
+      Math.cos(a)*r,.16+Math.sin(a)*.10,
+      .06+Math.sin(a)*.11,1,.9,1);
+  }
+  for(let i=0;i<7;i++){
+    ball(head,.052,hair,-.14+i*.045,
+      .085+Math.sin(i)*.025,.145,1,.8,1);
+  }
 
-        headBone.add(face);
-      }else{
-        console.warn('Head bone not found. Facial details skipped.');
-      }
-
-      characterMixer = new THREE.AnimationMixer(model);
-      characterActions = {};
-
-      const findClip = name =>
-        gltf.animations.find(c =>
-          c.name.toLowerCase() === name.toLowerCase()
-        );
-
-      ['Idle','Walk','Run'].forEach(name => {
-        const clip = findClip(name);
-        if(clip){
-          const action = characterMixer.clipAction(clip);
-          action.setLoop(THREE.LoopRepeat,Infinity);
-          characterActions[name] = action;
-        }
-      });
-
-      if(!characterActions.Idle && gltf.animations.length){
-        characterActions.Idle =
-          characterMixer.clipAction(gltf.animations[0]);
-      }
-
-      if(characterActions.Idle){
-        characterActions.Idle.play();
-      }
-
-      console.log(
-        'PLAYER MODEL READY',
-        gltf.animations.map(a=>a.name)
-      );
-    },
-    progress => {
-      if(progress.total){
-        console.log(
-          'Character loading:',
-          Math.round(progress.loaded/progress.total*100)+'%'
-        );
-      }
-    },
-    error => {
-      console.error('Character GLB loading failed:',error);
-      showMessage('3D character could not load. Check model file.');
-    }
-  );
-
+  root.userData.legs=legs;
+  root.userData.arms=arms;
+  root.userData.torso=torso;
+  root.userData.clock=0;
   return root;
 }
+
 
 /* LIGHTING AND WORLD */
 
@@ -754,24 +765,63 @@ function setupControls(){
   ui.joy.addEventListener('pointerup',joyEnd);
   ui.joy.addEventListener('pointercancel',joyEnd);
 
+
   let looking=false,lastX=0,lastY=0;
+  const pointers=new Map();
+  let pinchStart=0,pinchZoom=6;
+
   renderer.domElement.addEventListener('pointerdown',e=>{
-    looking=true;
-    lastX=e.clientX;
-    lastY=e.clientY;
+    pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(pointers.size===1){
+      looking=true;
+      lastX=e.clientX;
+      lastY=e.clientY;
+    }else if(pointers.size===2){
+      const a=[...pointers.values()];
+      pinchStart=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);
+      pinchZoom=cameraZoom;
+      looking=false;
+    }
     renderer.domElement.setPointerCapture(e.pointerId);
   });
+
   renderer.domElement.addEventListener('pointermove',e=>{
+    if(!pointers.has(e.pointerId))return;
+    pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+
+    if(pointers.size===2){
+      const a=[...pointers.values()];
+      const d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);
+      if(pinchStart>0){
+        cameraZoom=THREE.MathUtils.clamp(
+          pinchZoom*pinchStart/Math.max(d,1),3.2,13);
+      }
+      return;
+    }
+
     if(!looking)return;
-    const dx=e.clientX-lastX;
-    const dy=e.clientY-lastY;
+    cameraYaw-=(e.clientX-lastX)*.008;
+    cameraPitch=THREE.MathUtils.clamp(
+      cameraPitch+(e.clientY-lastY)*.006,.08,1.38);
     lastX=e.clientX;
     lastY=e.clientY;
-    yaw-=dx*.006;
-    pitch=THREE.MathUtils.clamp(pitch+dy*.004,-.12,.72);
   });
-  renderer.domElement.addEventListener('pointerup',()=>looking=false);
-  renderer.domElement.addEventListener('pointercancel',()=>looking=false);
+
+  function endPointer(e){
+    pointers.delete(e.pointerId);
+    if(pointers.size<2)pinchStart=0;
+    looking=pointers.size===1;
+    if(looking){
+      const a=[...pointers.values()][0];
+      lastX=a.x;lastY=a.y;
+    }
+  }
+  renderer.domElement.addEventListener('pointerup',endPointer);
+  renderer.domElement.addEventListener('pointercancel',endPointer);
+  renderer.domElement.addEventListener('wheel',e=>{
+    cameraZoom=THREE.MathUtils.clamp(
+      cameraZoom+e.deltaY*.008,3.2,13);
+  },{passive:true});
 
   ui.run.addEventListener('pointerdown',e=>{
     e.preventDefault();
@@ -790,7 +840,12 @@ function setupControls(){
   });
   ui.camera.addEventListener('click',()=>{
     cameraMode=(cameraMode+1)%cameraModes.length;
-    showMessage('CAMERA · '+cameraModes[cameraMode]);
+    if(cameraMode===0){
+      cameraYaw=Math.PI;
+      cameraPitch=.32;
+      cameraZoom=6;
+    }
+    showMessage('CAMERA · '+cameraModes[cameraMode]+' · DRAG TO LOOK');
   });
   ui.interact.addEventListener('click',interact);
 }
@@ -863,8 +918,8 @@ function animate(now){
   const speed=runHeld?5.4:2.9;
 
   if(moving){
-    const fx=Math.sin(yaw)*forward+Math.cos(yaw)*side;
-    const fz=-Math.cos(yaw)*forward+Math.sin(yaw)*side;
+    const fx=Math.sin(cameraYaw)*forward+Math.cos(cameraYaw)*side;
+    const fz=-Math.cos(cameraYaw)*forward+Math.sin(cameraYaw)*side;
     const nx=player.position.x+fx*speed*dt;
     const nz=player.position.z+fz*speed*dt;
 
@@ -913,23 +968,15 @@ function animate(now){
     onGround=true;
   }
 
-  if(characterMixer){
-    const wanted = moving
-      ? (runHeld ? 'Run' : 'Walk')
-      : 'Idle';
-
-    const next =
-      characterActions[wanted] ||
-      characterActions.Idle;
-
-    if(next && currentCharacterAction !== wanted){
-      const previous = characterActions[currentCharacterAction];
-      next.reset().fadeIn(.2).play();
-      if(previous) previous.fadeOut(.2);
-      currentCharacterAction = wanted;
-    }
-
-    characterMixer.update(dt);
+  if(player.userData.legs){
+    if(moving)player.userData.clock+=dt*(runHeld?13:8);
+    const swing=moving?Math.sin(player.userData.clock)*.62:0;
+    player.userData.legs[0].rotation.x=swing;
+    player.userData.legs[1].rotation.x=-swing;
+    player.userData.arms[0].rotation.x=-swing*.8;
+    player.userData.arms[1].rotation.x=swing*.8;
+    player.userData.torso.position.y=1.18+
+      (moving?Math.abs(swing)*.025:0);
   }
 
   const previous=insideLab;
@@ -943,47 +990,37 @@ function animate(now){
     ?(doorOpen?'CLOSE DOOR':'OPEN LAB')
     :'INTERACT';
 
+
   const target=new THREE.Vector3(
-    player.position.x,
-    player.position.y+1.25,
-    player.position.z
+    player.position.x,player.position.y+1.22,player.position.z
   );
-  const heading=player.rotation.y;
   let camPos;
 
   if(cameraMode===0){
-    // Third-person rear view
-    camera.up.set(0,1,0);
+    const h=Math.cos(cameraPitch)*cameraZoom;
     camPos=new THREE.Vector3(
-      target.x-Math.sin(heading)*5.8,
-      target.y+2.35,
-      target.z-Math.cos(heading)*5.8
+      target.x+Math.sin(cameraYaw)*h,
+      target.y+Math.sin(cameraPitch)*cameraZoom,
+      target.z+Math.cos(cameraYaw)*h
     );
   }else if(cameraMode===1){
-    // Front-facing view
-    camera.up.set(0,1,0);
     camPos=new THREE.Vector3(
-      target.x+Math.sin(heading)*5.2,
-      target.y+2.0,
-      target.z+Math.cos(heading)*5.2
+      target.x-Math.sin(player.rotation.y)*4.2,
+      target.y+1,
+      target.z-Math.cos(player.rotation.y)*4.2
     );
   }else if(cameraMode===2){
-    // Top-down view
+    camPos=new THREE.Vector3(
+      target.x+.01,target.y+12,target.z+.01
+    );
     camera.up.set(0,0,-1);
-    camPos=new THREE.Vector3(
-      target.x+.01,
-      target.y+11,
-      target.z+.01
-    );
   }else{
-    // Elevated drone follow view
-    camera.up.set(0,1,0);
     camPos=new THREE.Vector3(
-      target.x+7,
-      target.y+9,
-      target.z+7
+      target.x+7,target.y+8,target.z+7
     );
+    camera.up.set(0,1,0);
   }
+  if(cameraMode!==2)camera.up.set(0,1,0);
 
   camera.position.lerp(camPos,.14);
   camera.lookAt(target.x,target.y+.15,target.z);

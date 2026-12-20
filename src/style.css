@@ -160,3 +160,24 @@ button:active{transform:scale(.96);filter:brightness(1.35)}
   min-width:55px;
  }
 }
+
+.camera-sticker{
+  top:58px;left:12px;
+  width:58px;height:58px;min-width:58px;
+  border-radius:50%;font-size:27px;
+  background:radial-gradient(circle at 35% 25%,#7ac9e8,#17435f 68%);
+  border:2px solid #d9f4ff;
+  box-shadow:0 5px 20px #0009,inset 0 1px 8px #ffffff55;
+}
+#actions button{
+  border-radius:50%;
+  width:62px;height:62px;min-width:62px;
+  font-size:27px;border:2px solid #e1f6ff;
+}
+#actions #run{
+  background:radial-gradient(circle at 30% 25%,#75ad55,#174527 72%);
+}
+#actions #jump{
+  width:68px;height:68px;min-width:68px;
+  background:radial-gradient(circle at 30% 25%,#58b9e8,#124b7b 72%);
+}
