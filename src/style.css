@@ -98,3 +98,65 @@ button:active{transform:scale(.96);filter:brightness(1.35)}
  color:#d9eaf4aa;font-size:8px;letter-spacing:.3px;
  text-shadow:0 1px 4px #000;pointer-events:none
 }
+
+/* GAME STYLE CONTROL STICKERS */
+.camera-sticker{
+ position:absolute;
+ z-index:7;
+ top:58px;
+ left:12px;
+ width:54px;
+ height:54px;
+ min-width:54px;
+ padding:0;
+ border-radius:50%;
+ font-size:25px;
+ display:grid;
+ place-items:center;
+ border:2px solid #d8f3ffbb;
+ background:linear-gradient(145deg,#285d79ee,#102c42ee);
+ box-shadow:0 5px 18px #0008;
+ pointer-events:auto;
+}
+#actions button{
+ width:58px;
+ height:58px;
+ min-width:58px;
+ padding:0;
+ border-radius:50%;
+ font-size:25px;
+ display:grid;
+ place-items:center;
+ border:2px solid #d8f3ffbb;
+ box-shadow:0 5px 18px #0008;
+}
+#actions #run{
+ background:linear-gradient(145deg,#477d39,#173c25);
+}
+#actions #jump{
+ width:66px;
+ height:66px;
+ min-width:66px;
+ background:linear-gradient(145deg,#237db0,#123e67);
+ border-color:#a5e5ff;
+}
+@media(max-height:430px){
+ .camera-sticker{
+  top:48px;
+  width:46px;
+  height:46px;
+  min-width:46px;
+  font-size:22px;
+ }
+ #actions button{
+  width:48px;
+  height:48px;
+  min-width:48px;
+  font-size:22px;
+ }
+ #actions #jump{
+  width:55px;
+  height:55px;
+  min-width:55px;
+ }
+}
