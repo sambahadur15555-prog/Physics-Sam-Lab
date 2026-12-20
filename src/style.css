@@ -181,3 +181,181 @@ button:active{transform:scale(.96);filter:brightness(1.35)}
   width:68px;height:68px;min-width:68px;
   background:radial-gradient(circle at 30% 25%,#58b9e8,#124b7b 72%);
 }
+
+/* Physics Library interface */
+.book-panel{
+  position:absolute;
+  z-index:30;
+  inset:0;
+  display:grid;
+  place-items:center;
+  padding:18px;
+  background:rgba(2,10,17,.78);
+  backdrop-filter:blur(8px);
+  pointer-events:auto;
+}
+.book-panel.hidden{display:none!important}
+.book-window{
+  width:min(760px,96vw);
+  max-height:88vh;
+  overflow:hidden;
+  display:flex;
+  flex-direction:column;
+  color:#eaf5fb;
+  background:linear-gradient(145deg,#182d3d,#0a1824);
+  border:1px solid #7bc8e8;
+  border-radius:17px;
+  box-shadow:0 20px 65px #000b;
+}
+.book-top{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  padding:15px 18px;
+  background:linear-gradient(110deg,#173f59,#10283b);
+  border-bottom:1px solid #5caacb55;
+}
+.book-kicker{
+  color:#83d9ff;
+  font-size:9px;
+  letter-spacing:2px;
+}
+.book-top h2{
+  font-size:19px;
+  margin:5px 0 0;
+}
+.book-close{
+  width:42px;height:42px;
+  padding:0;border-radius:50%;
+  font-size:19px;
+}
+.book-content{
+  overflow:auto;
+  padding:18px;
+  line-height:1.65;
+}
+.book-intro{color:#c4d6e0}
+.book-choice-list{
+  display:grid;
+  gap:12px;
+  margin-top:15px;
+}
+.book-choice{
+  display:flex;
+  align-items:center;
+  gap:14px;
+  width:100%;
+  text-align:left;
+  padding:12px;
+  border:1px solid #5f9dbb77;
+  border-radius:12px;
+  background:linear-gradient(110deg,#1d3b50,#102333);
+}
+.book-choice span:nth-child(2){flex:1}
+.book-choice b{display:block;font-size:13px}
+.book-choice small{
+  display:block;color:#a9c3d1;
+  font-size:10px;margin-top:3px;
+}
+.book-cover{
+  width:67px;height:83px;
+  display:grid;place-items:center;
+  border-radius:5px 10px 10px 5px;
+  border-left:5px solid #ffffff55;
+  font-size:9px;font-weight:900;
+  text-align:center;
+  color:#fff;
+  box-shadow:3px 5px 8px #0007;
+}
+.book-cover.unit{
+  background:linear-gradient(145deg,#315f91,#142f50);
+}
+.book-cover.experiment{
+  background:linear-gradient(145deg,#28745e,#123d37);
+}
+.book-arrow{font-size:28px;color:#9edfff}
+.page-meta{
+  color:#82d5f4;
+  font-size:9px;
+  letter-spacing:1.3px;
+  margin-bottom:12px;
+}
+.reading-page{
+  padding:20px;
+  background:linear-gradient(120deg,#f0e8d5,#e3d8bd);
+  color:#24313a;
+  border-radius:9px;
+  min-height:280px;
+  box-shadow:inset 0 0 22px #705d3a22;
+}
+.reading-page .page-meta{color:#456d83}
+.reading-page h2{
+  font-size:20px;
+  color:#173f59;
+  line-height:1.3;
+}
+.reading-page h3{
+  color:#174a64;
+  font-size:14px;
+  margin-bottom:4px;
+}
+.reading-page p,.reading-page li{
+  font-size:13px;
+  line-height:1.7;
+}
+.page-nav{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  margin-top:25px;
+  padding-top:14px;
+  border-top:1px solid #9c927c;
+}
+.page-nav button,.primary-book-button{
+  padding:11px 14px;
+  background:linear-gradient(145deg,#17658b,#10364f);
+  border:1px solid #72c6e8;
+}
+.page-nav button:disabled{
+  opacity:.35;
+}
+.page-nav span{
+  font-size:11px;font-weight:bold;
+}
+.experiment-select label{
+  display:block;
+  color:#9bdcf4;
+  font-size:11px;
+  margin:14px 0 5px;
+}
+.select-line{
+  width:100%;
+  text-align:left;
+  display:flex;
+  justify-content:space-between;
+  background:#19394e;
+  border:1px solid #5e9db9;
+}
+.experiment-card{
+  margin-top:20px;
+  padding:17px;
+  border:1px solid #639fba;
+  border-radius:12px;
+  background:#122b3d;
+}
+.experiment-tag{
+  color:#8bdbff;
+  font-size:9px;
+  letter-spacing:1.4px;
+}
+.experiment-card h3{font-size:15px}
+.primary-book-button{margin-top:12px}
+@media(max-width:500px){
+  .book-panel{padding:8px}
+  .book-window{max-height:92vh}
+  .book-content{padding:11px}
+  .reading-page{padding:14px}
+  .reading-page p,.reading-page li{font-size:12px}
+  .book-top h2{font-size:16px}
+}
