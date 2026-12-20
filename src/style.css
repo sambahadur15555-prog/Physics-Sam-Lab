@@ -1,0 +1,51 @@
+*{box-sizing:border-box}
+html,body,#game{
+ margin:0;width:100%;height:100%;overflow:hidden;
+ background:#07111c;color:white;
+ font-family:Arial,sans-serif;touch-action:none
+}
+canvas{display:block;width:100%;height:100%}
+#hud{
+ position:absolute;top:12px;left:15px;right:15px;
+ display:flex;align-items:center;gap:12px;
+ pointer-events:none
+}
+#brand{font-size:13px;letter-spacing:2px;text-shadow:0 2px 8px #000}
+#brand b{color:#49baff}
+#status{font-size:10px;color:#b6d8ef;flex:1}
+button{
+ color:white;background:#102d43dd;border:1px solid #4caee8;
+ border-radius:10px;padding:12px 15px;font-weight:bold;
+ letter-spacing:1px;touch-action:none
+}
+#interact{pointer-events:auto}
+#crosshair{
+ position:absolute;left:50%;top:50%;
+ transform:translate(-50%,-50%);
+ color:#fff9;font-size:24px;pointer-events:none
+}
+#controls{
+ position:absolute;bottom:20px;left:20px;right:20px;
+ display:flex;align-items:end;justify-content:space-between;
+ pointer-events:none
+}
+#joy{
+ width:112px;height:112px;border-radius:50%;
+ border:2px solid #a8dfff88;background:#09283b88;
+ display:grid;place-items:center;pointer-events:auto
+}
+#knob{
+ width:45px;height:45px;border-radius:50%;
+ background:#56bdf0cc;border:2px solid #d6f4ff
+}
+#actions{display:flex;gap:9px;pointer-events:auto;align-items:end}
+#actions button{min-width:58px;min-height:48px}
+#loading{
+ position:absolute;inset:0;display:grid;place-items:center;
+ background:#07111c;color:#72caff;font-weight:bold;
+ letter-spacing:3px;pointer-events:none
+}
+@media(orientation:portrait){
+ #loading:after{content:" · ROTATE YOUR PHONE"}
+}
+</style>
