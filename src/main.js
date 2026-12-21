@@ -284,7 +284,7 @@ function makeCharacter(){
 /* ANIMATED SAM CHARACTER */
 function loadAnimatedCharacter(){
   const root=new THREE.Group();
-  root.position.set(0,0,5.5);
+  root.position.set(0,.045,5.5);
   scene.add(root);
   player=root;
 
@@ -302,50 +302,143 @@ function loadAnimatedCharacter(){
         }
       });
 
-      // Automatically scale the model to a human-sized height.
       model.scale.setScalar(1);
       model.updateMatrixWorld(true);
 
-      const initialBounds=new THREE.Box3().setFromObject(model);
-      const initialSize=initialBounds.getSize(new THREE.Vector3());
+      let bounds=new THREE.Box3().setFromObject(model);
+      const size=bounds.getSize(new THREE.Vector3());
 
-      if(initialSize.y>0){
-        model.scale.multiplyScalar(1.78/initialSize.y);
+      if(size.y>0){
+        model.scale.multiplyScalar(1.78/size.y);
       }
 
       model.updateMatrixWorld(true);
-      const finalBounds=new THREE.Box3().setFromObject(model);
-      model.position.y-=finalBounds.min.y;
+      bounds=new THREE.Box3().setFromObject(model);
+
+      const minX=bounds.min.x;
+      const maxX=bounds.max.x;
+      const minY=bounds.min.y;
+      const maxY=bounds.max.y;
+      const minZ=bounds.min.z;
+      const height=maxY-minY;
+
+      // Correct the feet to the ground.
+      model.position.y=-minY;
+
+      // Correct the model's forward direction.
+      // Movement rotation expects the character to face +Z.
+      model.rotation.y=Math.PI;
 
       root.add(model);
 
+      // Add visible facial details to the character.
+      const face=new THREE.Group();
+      const centerX=(minX+maxX)/2;
+      const faceY=maxY-height*.125-minY;
+      const faceZ=-minZ+.025;
+
+      face.position.set(centerX,faceY,faceZ);
+
+      const skin=new THREE.MeshStandardMaterial({
+        color:'#b97859',roughness:.85
+      });
+      const white=new THREE.MeshStandardMaterial({
+        color:'#fffafa',roughness:.35
+      });
+      const iris=new THREE.MeshStandardMaterial({
+        color:'#302019',roughness:.35
+      });
+      const black=new THREE.MeshStandardMaterial({
+        color:'#171313',roughness:.5
+      });
+      const lip=new THREE.MeshStandardMaterial({
+        color:'#743d39',roughness:.8
+      });
+
+      function feature(geometry,material,x,y,z,sx=1,sy=1,sz=1){
+        const mesh=new THREE.Mesh(geometry,material);
+        mesh.position.set(x,y,z);
+        mesh.scale.set(sx,sy,sz);
+        mesh.castShadow=true;
+        face.add(mesh);
+        return mesh;
+      }
+
+      const eyeY=.025;
+      for(const side of [-1,1]){
+        const ex=side*height*.035;
+
+        // Ears
+        feature(
+          new THREE.SphereGeometry(height*.038,12,10),
+          skin,side*height*.105,-.015,-.005,.72,1,.55
+        );
+
+        // Eye whites
+        feature(
+          new THREE.SphereGeometry(height*.021,12,10),
+          white,ex,eyeY,height*.025,1,.75,.42
+        );
+
+        // Pupils
+        feature(
+          new THREE.SphereGeometry(height*.010,10,8),
+          iris,ex,eyeY,height*.044,1,1,.5
+        );
+
+        // Eyebrows
+        feature(
+          new THREE.BoxGeometry(height*.044,height*.009,height*.009),
+          black,ex,eyeY+height*.035,height*.025,1,1,1
+        );
+      }
+
+      // Nose
+      feature(
+        new THREE.SphereGeometry(height*.018,12,10),
+        skin,0,-.025,height*.047,.85,1.15,1
+      );
+
+      // Mouth
+      feature(
+        new THREE.BoxGeometry(height*.052,height*.009,height*.008),
+        lip,0,-height*.065,height*.038,1,1,1
+      );
+
+      root.add(face);
+
+      // Load Idle, Walk and Run animations.
       if(gltf.animations && gltf.animations.length){
         characterMixer=new THREE.AnimationMixer(model);
         characterActions={};
         activeCharacterAction=null;
 
         for(const clip of gltf.animations){
-          const key=clip.name.toLowerCase().trim();
-          characterActions[key]=characterMixer.clipAction(clip);
+          characterActions[clip.name.toLowerCase().trim()]=
+            characterMixer.clipAction(clip);
         }
 
         playCharacterAnimation('idle');
       }
 
       root.userData.animatedModel=true;
-      message('ANIMATED SAM CHARACTER READY');
+      root.userData.model=model;
+      root.userData.face=face;
+
+      message('SAM CHARACTER READY');
     },
     undefined,
     error=>{
-      console.error('GLB loading failed:',error);
+      console.error('GLB load error:',error);
+
       scene.remove(root);
       characterMixer=null;
       characterActions={};
       activeCharacterAction=null;
 
-      // Use the procedural character as a real fallback.
+      // Safe fallback if the model cannot load.
       player=makeCharacter();
-      message('SAM CHARACTER FALLBACK MODE');
+      message('SAM FALLBACK CHARACTER');
     }
   );
 
@@ -363,7 +456,11 @@ function playCharacterAnimation(name){
 
   next.reset();
   next.fadeIn(.2);
-  if(activeCharacterAction)activeCharacterAction.fadeOut(.2);
+
+  if(activeCharacterAction){
+    activeCharacterAction.fadeOut(.2);
+  }
+
   next.play();
   activeCharacterAction=next;
 }
