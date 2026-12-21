@@ -335,7 +335,7 @@ function loadAnimatedCharacter(){
       const face=new THREE.Group();
       const centerX=(minX+maxX)/2;
       const faceY=maxY-height*.125-minY;
-      const faceZ=-minZ+.025;
+      const faceZ=maxZ-height*.018;
 
       face.position.set(centerX,faceY,faceZ);
 
@@ -366,43 +366,43 @@ function loadAnimatedCharacter(){
 
       const eyeY=.025;
       for(const side of [-1,1]){
-        const ex=side*height*.035;
+        const ex=side*height*.019;
 
         // Ears
         feature(
           new THREE.SphereGeometry(height*.038,12,10),
-          skin,side*height*.105,-.015,-.005,.72,1,.55
+          skin,side*height*.095,-.015,-.006,.72,1,.55
         );
 
         // Eye whites
         feature(
           new THREE.SphereGeometry(height*.021,12,10),
-          white,ex,eyeY,height*.025,1,.75,.42
+          white,ex,eyeY,0,1,.75,.42
         );
 
         // Pupils
         feature(
           new THREE.SphereGeometry(height*.010,10,8),
-          iris,ex,eyeY,height*.044,1,1,.5
+          iris,ex,eyeY,height*.012,1,1,.5
         );
 
         // Eyebrows
         feature(
           new THREE.BoxGeometry(height*.044,height*.009,height*.009),
-          black,ex,eyeY+height*.035,height*.025,1,1,1
+          black,ex,eyeY+height*.035,height*.004,1,1,1
         );
       }
 
       // Nose
       feature(
         new THREE.SphereGeometry(height*.018,12,10),
-        skin,0,-.025,height*.047,.85,1.15,1
+        skin,0,-.025,height*.018,.85,1.15,1
       );
 
       // Mouth
       feature(
         new THREE.BoxGeometry(height*.052,height*.009,height*.008),
-        lip,0,-height*.065,height*.038,1,1,1
+        lip,0,-height*.065,height*.008,1,1,1
       );
 
       root.add(face);
