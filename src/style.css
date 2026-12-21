@@ -522,3 +522,127 @@ button:active{transform:scale(.96);filter:brightness(1.35)}
   .experiment-window{max-height:66vh;padding:9px}
   .exp-narration{padding:8px;margin:7px 0}
 }
+
+
+/* Compact movable experiment control dock */
+.experiment-panel{
+  position:absolute;
+  z-index:25;
+  top:50%;
+  right:10px;
+  left:auto;
+  bottom:auto;
+  width:min(205px,48vw);
+  max-height:78vh;
+  display:block;
+  padding:0;
+  transform:translateY(-50%);
+  pointer-events:none;
+}
+.experiment-panel.hidden{display:none!important}
+.experiment-window{
+  width:100%;
+  max-height:78vh;
+  overflow-y:auto;
+  overflow-x:hidden;
+  padding:9px;
+  margin:0;
+  border-radius:13px;
+  pointer-events:auto;
+  touch-action:pan-y;
+  scrollbar-width:thin;
+}
+.experiment-head{
+  cursor:grab;
+  touch-action:none;
+  gap:5px;
+  padding-bottom:7px;
+}
+.experiment-head:active{cursor:grabbing}
+.experiment-head small{
+  font-size:7px;
+  letter-spacing:.7px;
+}
+.experiment-head h2{
+  font-size:11px;
+  line-height:1.25;
+}
+.exp-exit{
+  width:29px;
+  height:29px;
+  min-width:29px;
+  font-size:13px;
+}
+.exp-narration{
+  padding:8px;
+  margin:7px 0;
+  font-size:10px;
+  line-height:1.4;
+}
+.auto-progress{
+  font-size:9px;
+  padding:6px 0;
+}
+.auto-hint{
+  font-size:9px;
+  line-height:1.4;
+}
+.instrument-label{
+  font-size:10px;
+  margin:6px 0;
+}
+.jaw-label{
+  display:flex;
+  flex-direction:column;
+  gap:5px;
+  font-size:10px;
+}
+.jaw-label span{font-size:14px}
+#jawSlider{
+  display:block;
+  writing-mode:vertical-lr;
+  direction:rtl;
+  width:32px;
+  height:150px;
+  min-height:150px;
+  margin:8px auto;
+  padding:0;
+  accent-color:#52c6f1;
+  touch-action:pan-y;
+}
+.reading-box{
+  padding:8px 5px;
+  margin:7px 0;
+  gap:3px;
+}
+.reading-box small{font-size:8px}
+.reading-box strong{font-size:19px}
+.manual-actions{
+  display:grid;
+  grid-template-columns:1fr;
+  gap:6px;
+}
+.manual-actions button,.exp-action{
+  padding:8px 6px;
+  font-size:9px;
+  letter-spacing:.4px;
+}
+.experiment-mode-choice{
+  padding:8px;
+  margin:8px 0;
+}
+.mode-card{
+  padding:9px;
+  margin:7px 0;
+}
+.mode-card b{font-size:11px}
+.mode-card small{font-size:9px;line-height:1.35}
+@media(max-width:500px){
+  .experiment-panel{
+    width:min(185px,47vw);
+    right:6px;
+    max-height:72vh;
+  }
+  .experiment-window{max-height:72vh;padding:7px}
+  #jawSlider{height:125px;min-height:125px}
+}

@@ -267,6 +267,7 @@ function makeCharacter(){
     sphere(head,.04,hair,-.12+i*.048,.075,.14);
   }
 
+  root.userData.head=head;
   root.userData.legs=legs;
   root.userData.arms=arms;
   root.userData.torso=torso;
@@ -595,6 +596,12 @@ let autoClock=0;
 let autoStage=-1;
 let manualReading=0;
 let experimentTarget=new THREE.Vector3(0,0,-9.25);
+let autoRouteIndex=0;
+const autoRoute=[
+  new THREE.Vector3(0,0,-3.0),
+  new THREE.Vector3(0,0,-5.8),
+  new THREE.Vector3(0,0,-9.25)
+];
 function openBooks(){
   bookPanel.classList.remove('hidden');
   showBookMenu();
@@ -757,6 +764,34 @@ function createExperimentPanel(){
       <div id="expPanelContent"></div>
     </div>`;
   ui.game.appendChild(experimentPanel);
+
+  let drag=null;
+  experimentPanel.addEventListener('pointerdown',e=>{
+    if(!e.target.closest('.experiment-head') ||
+       e.target.closest('button')) return;
+    const r=experimentPanel.getBoundingClientRect();
+    drag={id:e.pointerId,dx:e.clientX-r.left,dy:e.clientY-r.top};
+    experimentPanel.style.transform='none';
+    experimentPanel.style.left=r.left+'px';
+    experimentPanel.style.top=r.top+'px';
+    experimentPanel.style.right='auto';
+    experimentPanel.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+  experimentPanel.addEventListener('pointermove',e=>{
+    if(!drag||drag.id!==e.pointerId)return;
+    const w=experimentPanel.offsetWidth;
+    const h=experimentPanel.offsetHeight;
+    const left=Math.max(4,Math.min(innerWidth-w,e.clientX-drag.dx));
+    const top=Math.max(4,Math.min(innerHeight-h,e.clientY-drag.dy));
+    experimentPanel.style.left=left+'px';
+    experimentPanel.style.top=top+'px';
+  });
+  const stopDrag=e=>{
+    if(drag&&drag.id===e.pointerId)drag=null;
+  };
+  experimentPanel.addEventListener('pointerup',stopDrag);
+  experimentPanel.addEventListener('pointercancel',stopDrag);
 }
 
 function renderExperimentPanel(html){
@@ -789,6 +824,10 @@ function beginExperiment(mode){
 
   closeBooks();
   experimentPanel.classList.remove('hidden');
+  experimentPanel.style.left='auto';
+  experimentPanel.style.right='10px';
+  experimentPanel.style.top='50%';
+  experimentPanel.style.transform='translateY(-50%)';
   moveX=moveY=0;
   runHeld=false;
 
@@ -798,8 +837,9 @@ function beginExperiment(mode){
     experimentPhase='auto-travel';
     doorOpen=true;
     doorPivot.rotation.y=-Math.PI*.48;
+    autoRouteIndex=0;
     autoClock=0;
-    autoStage=-1;
+    autoStage=0;
     renderExperimentPanel(
       experimentHeader('AUTO DEMONSTRATION')+
       `<div class="exp-narration">Sam is going to the Vernier Caliper station. Watch the demonstration.</div>
@@ -828,7 +868,7 @@ function showManualControls(){
     `<div class="exp-narration">You have reached the Vernier Caliper. Adjust the movable jaw to simulate measuring an object's diameter.</div>
      <div class="instrument-label">3D APPARATUS CONTROL</div>
      <div class="jaw-label"><b>Move the Vernier jaw</b><span id="jawValue">0.0 mm</span></div>
-     <input id="jawSlider" type="range" min="0" max="100" value="0" step="1">
+     <input id="jawSlider" type="range" min="0" max="100" value="0" step="1" aria-label="Move Vernier jaw">
      <div class="reading-box">
        <small>SIMULATED MEASUREMENT READING</small>
        <strong id="measurementValue">12.0 mm</strong>
@@ -889,7 +929,10 @@ const autoStages=[
 ];
 
 function renderAutoStage(){
-  const stage=autoStages[autoStage];
+  autoStage=THREE.MathUtils.clamp(
+    Number.isFinite(autoStage)?autoStage:0,0,autoStages.length-1
+  );
+  const stage=autoStages[autoStage]||autoStages[0];
   renderExperimentPanel(
     experimentHeader('AUTO · VERNIER CALIPER')+
     `<div class="exp-narration"><b>${stage.title}</b><br>${stage.text}</div>
@@ -904,7 +947,9 @@ function updateAutoDemonstration(dt){
   if(experimentPhase!=='auto-demo')return;
 
   autoClock+=dt;
-  const stage=Math.min(autoStages.length-1,Math.floor(autoClock/2.8));
+  const stage=THREE.MathUtils.clamp(
+    Math.floor(autoClock/2.8),0,autoStages.length-1
+  );
 
   if(stage!==autoStage){
     autoStage=stage;
@@ -1078,16 +1123,24 @@ function animate(now){
   const autoWalking=experimentPhase==='auto-travel';
 
   if(autoWalking){
-    const dx=experimentTarget.x-player.position.x;
-    const dz=experimentTarget.z-player.position.z;
+    const waypoint=autoRoute[autoRouteIndex]||experimentTarget;
+    const dx=waypoint.x-player.position.x;
+    const dz=waypoint.z-player.position.z;
     const distance=Math.hypot(dx,dz);
+
     if(distance>.12){
       const step=Math.min(distance,3.5*dt);
-      player.position.x+=(dx/distance)*step;
-      player.position.z+=(dz/distance)*step;
+      const nx=player.position.x+(dx/distance)*step;
+      const nz=player.position.z+(dz/distance)*step;
+      player.position.x=nx;
+      player.position.z=nz;
       player.rotation.y=Math.atan2(dx,dz);
       moving=true;
       walkClock+=dt*9;
+    }else if(autoRouteIndex<autoRoute.length-1){
+      player.position.x=waypoint.x;
+      player.position.z=waypoint.z;
+      autoRouteIndex++;
     }else{
       player.position.x=experimentTarget.x;
       player.position.z=experimentTarget.z;
@@ -1172,6 +1225,9 @@ function animate(now){
   );
   let camPos;
   let lookTarget=target;
+  if(player.userData.head){
+    player.userData.head.visible=(cameraMode!==4);
+  }
 
   if(cameraMode===0){
     const h=Math.cos(cameraPitch)*cameraZoom;
@@ -1197,8 +1253,8 @@ function animate(now){
     // First-person view: camera is placed at Sam's eye level.
     camPos=new THREE.Vector3(
       player.position.x,
-      player.position.y+1.66,
-      player.position.z
+      player.position.y+1.67,
+      player.position.z+Math.cos(player.rotation.y)*.22
     );
     const pitch=cameraPitch-.30;
     const direction=new THREE.Vector3(
