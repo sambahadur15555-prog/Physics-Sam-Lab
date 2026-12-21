@@ -361,7 +361,8 @@ function makeStation(x,z,type,title,description){
   }else if(type==='vernier'){
     box(g,1.45,.055,.12,'#c6d2d9',0,1.23,0);
     box(g,.07,.31,.12,'#708797',-.55,1.40,0);
-    box(g,.07,.31,.12,'#708797',.45,1.40,0);
+    const movableJaw=box(g,.07,.31,.12,'#708797',.45,1.40,0);
+    g.userData.movableJaw=movableJaw;
     cylinder(g,.12,.12,.20,'#a9b8c2',0,1.38,.22);
   }else{
     for(let i=0;i<10;i++){
@@ -375,7 +376,7 @@ function makeStation(x,z,type,title,description){
   }
   colliderBox(x,z,2.25,1.12);
   stations.push({
-    position:new THREE.Vector3(x,0,z),title,description
+    position:new THREE.Vector3(x,0,z),title,description,type,group:g
   });
 }
 
@@ -578,6 +579,13 @@ function createBookUI(){
   return panel;
 }
 let bookPanel;
+let experimentPanel;
+let activeExperimentStation=null;
+let experimentPhase='idle';
+let autoClock=0;
+let autoStage=-1;
+let manualReading=0;
+let experimentTarget=new THREE.Vector3(0,0,-9.25);
 function openBooks(){
   bookPanel.classList.remove('hidden');
   showBookMenu();
@@ -673,23 +681,227 @@ function showExperimentMenu(){
 }
 function showExperiment(){
   const e=experimentData;
-  $('bookTitle').textContent='Experiment Book · Unit 1';
+  $('bookTitle').textContent='Choose Experiment Mode';
   $('bookContent').innerHTML=`
-    <div class="reading-page">
+    <div class="experiment-mode-choice">
       <div class="page-meta">${e.unit}</div>
-      <h2>${e.title}</h2>
-      <h3>Aim</h3><p>${e.aim}</p>
-      <h3>Apparatus</h3><p>${e.apparatus}</p>
-      <h3>Theory</h3><p>${e.theory}</p>
-      <h3>Procedure</h3>
-      <ol>${e.procedure.map(x=>`<li>${x}</li>`).join('')}</ol>
-      <h3>Precautions</h3>
-      <ul>${e.precautions.map(x=>`<li>${x}</li>`).join('')}</ul>
+      <h3>${e.title}</h3>
+      <p><b>Aim:</b> ${e.aim}</p>
+      <p>Select how you want to perform this experiment.</p>
+      <button id="startAutoExperiment" class="mode-card auto-mode">
+        <b>AUTO DEMONSTRATION</b>
+        <small>Sam walks to the apparatus and demonstrates the experiment automatically. Watch the process.</small>
+      </button>
+      <button id="startManualExperiment" class="mode-card manual-mode">
+        <b>MANUAL EXPERIMENT</b>
+        <small>Control Sam with the joystick. Reach the Vernier Caliper table and operate its simulated jaw controls.</small>
+      </button>
       <button id="backExperiment" class="primary-book-button">
         BACK TO EXPERIMENT BOOK
       </button>
     </div>`;
+  $('startAutoExperiment').addEventListener('click',()=>beginExperiment('auto'));
+  $('startManualExperiment').addEventListener('click',()=>beginExperiment('manual'));
   $('backExperiment').addEventListener('click',showExperimentMenu);
+}
+
+function createExperimentPanel(){
+  experimentPanel=document.createElement('div');
+  experimentPanel.id='experimentPanel';
+  experimentPanel.className='experiment-panel hidden';
+  experimentPanel.innerHTML=`
+    <div class="experiment-window">
+      <div id="expPanelContent"></div>
+    </div>`;
+  ui.game.appendChild(experimentPanel);
+}
+
+function renderExperimentPanel(html){
+  if(!experimentPanel)return;
+  $('expPanelContent').innerHTML=html;
+  const exit=$('expExit');
+  if(exit)exit.addEventListener('click',stopExperiment);
+}
+
+function experimentHeader(title){
+  return `<div class="experiment-head">
+    <div><small>SAM PHYSICS LAB · UNIT 1</small><h2>${title}</h2></div>
+    <button id="expExit" class="exp-exit">✕</button>
+  </div>`;
+}
+
+function beginExperiment(mode){
+  const station=stations.find(x=>x.type==='vernier');
+  if(!station){
+    message('Vernier Caliper station not found.');
+    return;
+  }
+
+  activeExperimentStation=station;
+  experimentTarget.set(0,0,-9.25);
+  manualReading=0;
+  if(station.group.userData.movableJaw){
+    station.group.userData.movableJaw.position.x=.45;
+  }
+
+  closeBooks();
+  experimentPanel.classList.remove('hidden');
+  moveX=moveY=0;
+  runHeld=false;
+
+  if(mode==='auto'){
+    experimentPhase='auto-travel';
+    doorOpen=true;
+    doorPivot.rotation.y=-Math.PI*.48;
+    autoClock=0;
+    autoStage=-1;
+    renderExperimentPanel(
+      experimentHeader('AUTO DEMONSTRATION')+
+      `<div class="exp-narration">Sam is going to the Vernier Caliper station. Watch the demonstration.</div>
+       <div class="auto-progress">TRAVELLING TO THE EXPERIMENT TABLE
+         <div class="auto-track"><i id="autoProgressFill"></i></div>
+       </div>
+       <p class="auto-hint">The demonstration will begin automatically when Sam reaches the table.</p>`
+    );
+  }else{
+    experimentPhase='manual-walk';
+    renderExperimentPanel(
+      experimentHeader('MANUAL EXPERIMENT')+
+      `<div class="exp-narration">Use the joystick to walk to the Vernier Caliper table inside the lab. Open the lab door if it is closed.</div>
+       <p class="auto-hint">Walk towards the table marked VERNIER CALIPER. The apparatus controls will appear when you reach it.</p>`
+    );
+  }
+}
+
+function showManualControls(){
+  if(experimentPhase!=='manual-walk')return;
+  experimentPhase='manual-ready';
+  moveX=moveY=0;
+  manualReading=0;
+  renderExperimentPanel(
+    experimentHeader('VERNIER CALIPER · MANUAL')+
+    `<div class="exp-narration">You have reached the Vernier Caliper. Adjust the movable jaw to simulate measuring an object's diameter.</div>
+     <div class="instrument-label">3D APPARATUS CONTROL</div>
+     <div class="jaw-label"><b>Move the Vernier jaw</b><span id="jawValue">0.0 mm</span></div>
+     <input id="jawSlider" type="range" min="0" max="100" value="0" step="1">
+     <div class="reading-box">
+       <small>SIMULATED MEASUREMENT READING</small>
+       <strong id="measurementValue">12.0 mm</strong>
+       <small>Illustrative practice reading, not a calibrated physical measurement.</small>
+     </div>
+     <div class="manual-actions">
+       <button id="resetJaw" class="exp-action">RESET JAW</button>
+       <button id="finishExperiment" class="exp-action">FINISH</button>
+     </div>`
+  );
+
+  const slider=$('jawSlider');
+  const update=()=>{
+    manualReading=Number(slider.value);
+    const jaw=activeExperimentStation.group.userData.movableJaw;
+    if(jaw)jaw.position.x=.45+manualReading*.004;
+    $('jawValue').textContent=(manualReading*.1).toFixed(1)+' mm';
+    $('measurementValue').textContent=(12+manualReading*.1).toFixed(1)+' mm';
+  };
+  slider.addEventListener('input',update);
+  $('resetJaw').addEventListener('click',()=>{
+    slider.value='0';
+    update();
+  });
+  $('finishExperiment').addEventListener('click',()=>{
+    experimentPhase='done';
+    renderExperimentPanel(
+      experimentHeader('EXPERIMENT COMPLETED')+
+      `<div class="exp-narration">You completed the simulated Vernier Caliper practice. In a real experiment, record the main scale reading, coinciding Vernier division, least count and zero error.</div>
+       <div class="reading-box"><small>PRACTICE READING</small><strong>${(12+manualReading*.1).toFixed(1)} mm</strong></div>
+       <button id="expExit" class="exp-action">RETURN TO GAME</button>`
+    );
+    $('expExit').addEventListener('click',stopExperiment);
+  });
+}
+
+const autoStages=[
+  {
+    title:'STEP 1 · CHECK ZERO',
+    text:'Sam checks that the Vernier zero and main scale zero are aligned before measuring.'
+  },
+  {
+    title:'STEP 2 · OPEN THE JAWS',
+    text:'Sam moves the sliding jaw to make space for the cylindrical object.'
+  },
+  {
+    title:'STEP 3 · PLACE THE OBJECT',
+    text:'Sam positions the object gently between the external jaws.'
+  },
+  {
+    title:'STEP 4 · CLOSE AND READ',
+    text:'Sam gently closes the jaws and observes the main scale and coinciding Vernier division.'
+  },
+  {
+    title:'STEP 5 · RECORD',
+    text:'Sam records the reading and considers zero error before calculating the corrected measurement.'
+  }
+];
+
+function renderAutoStage(){
+  const stage=autoStages[autoStage];
+  renderExperimentPanel(
+    experimentHeader('AUTO · VERNIER CALIPER')+
+    `<div class="exp-narration"><b>${stage.title}</b><br>${stage.text}</div>
+     <div class="auto-progress">DEMONSTRATION · ${autoStage+1} / ${autoStages.length}
+       <div class="auto-track"><i id="autoProgressFill" style="width:${(autoStage+1)/autoStages.length*100}%"></i></div>
+     </div>
+     <p class="auto-hint">Sam is demonstrating the apparatus. No controls are needed.</p>`
+  );
+}
+
+function updateAutoDemonstration(dt){
+  if(experimentPhase!=='auto-demo')return;
+
+  autoClock+=dt;
+  const stage=Math.min(autoStages.length-1,Math.floor(autoClock/2.8));
+
+  if(stage!==autoStage){
+    autoStage=stage;
+    renderAutoStage();
+  }
+
+  const jaw=activeExperimentStation?.group.userData.movableJaw;
+  const t=autoClock;
+  if(jaw){
+    if(t<5.6)jaw.position.x=.45;
+    else if(t<8.4)jaw.position.x=.45+(t-5.6)*.12;
+    else if(t<11.2)jaw.position.x=.786-(t-8.4)*.12;
+    else jaw.position.x=.45;
+  }
+
+  const gesture=Math.sin(t*3)*.22;
+  player.userData.arms[0].rotation.x=-.7+gesture;
+  player.userData.arms[1].rotation.x=-.8-gesture;
+
+  if(autoClock>=15){
+    experimentPhase='done';
+    renderExperimentPanel(
+      experimentHeader('DEMONSTRATION COMPLETED')+
+      `<div class="exp-narration">Sam has completed the Vernier Caliper demonstration. Remember: corrected reading = observed reading adjusted for zero error.</div>
+       <button id="expExit" class="exp-action">RETURN TO GAME</button>`
+    );
+    $('expExit').addEventListener('click',stopExperiment);
+  }else{
+    const fill=$('autoProgressFill');
+    if(fill)fill.style.width=Math.min(100,autoClock/15*100)+'%';
+  }
+}
+
+function stopExperiment(){
+  experimentPhase='idle';
+  moveX=moveY=0;
+  runHeld=false;
+  if(experimentPanel)experimentPanel.classList.add('hidden');
+  if(activeExperimentStation?.group.userData.movableJaw){
+    activeExperimentStation.group.userData.movableJaw.position.x=.45;
+  }
+  player.userData.arms.forEach(a=>a.rotation.x=0);
 }
 
 /* INTERACTION */
@@ -816,29 +1028,54 @@ function animate(now){
   const dt=Math.min((now-lastTime)/1000,.045);
   lastTime=now;
 
-  const forward=-moveY,side=moveX;
-  const moving=Math.hypot(forward,side)>.08;
-  const speed=runHeld?5.0:2.8;
+  let moving=false;
+  const autoWalking=experimentPhase==='auto-travel';
 
-  if(moving){
-    const fx=Math.sin(cameraYaw)*forward+Math.cos(cameraYaw)*side;
-    const fz=-Math.cos(cameraYaw)*forward+Math.sin(cameraYaw)*side;
-    const nx=player.position.x+fx*speed*dt;
-    const nz=player.position.z+fz*speed*dt;
-
-    const outside=nz>=-3.65&&nz<34&&Math.abs(nx)<32;
-    const doorway=doorOpen&&nz<-3.65&&nz>-5.35&&Math.abs(nx)<1.25;
-    const inside=doorOpen&&nz<=-5.35&&nz>-14.2&&Math.abs(nx)<5.5;
-    if((outside||doorway||inside)&&!blocked(nx,nz)){
-      player.position.x=nx;
-      player.position.z=nz;
+  if(autoWalking){
+    const dx=experimentTarget.x-player.position.x;
+    const dz=experimentTarget.z-player.position.z;
+    const distance=Math.hypot(dx,dz);
+    if(distance>.12){
+      const step=Math.min(distance,3.5*dt);
+      player.position.x+=(dx/distance)*step;
+      player.position.z+=(dz/distance)*step;
+      player.rotation.y=Math.atan2(dx,dz);
+      moving=true;
+      walkClock+=dt*9;
     }else{
-      if(!blocked(nx,player.position.z))player.position.x=nx;
-      if(!blocked(player.position.x,nz))player.position.z=nz;
+      player.position.x=experimentTarget.x;
+      player.position.z=experimentTarget.z;
+      player.rotation.y=Math.PI;
+      experimentPhase='auto-demo';
+      autoClock=0;
+      autoStage=-1;
+      renderAutoStage();
     }
+  }else if(experimentPhase==='idle'||experimentPhase==='manual-walk'){
+    const forward=-moveY,side=moveX;
+    moving=Math.hypot(forward,side)>.08;
+    const speed=runHeld?5.0:2.8;
 
-    player.rotation.y=Math.atan2(fx,fz);
-    walkClock+=dt*(runHeld?13:8);
+    if(moving){
+      const fx=Math.sin(cameraYaw)*forward+Math.cos(cameraYaw)*side;
+      const fz=-Math.cos(cameraYaw)*forward+Math.sin(cameraYaw)*side;
+      const nx=player.position.x+fx*speed*dt;
+      const nz=player.position.z+fz*speed*dt;
+
+      const outside=nz>=-3.65&&nz<34&&Math.abs(nx)<32;
+      const doorway=doorOpen&&nz<-3.65&&nz>-5.35&&Math.abs(nx)<1.25;
+      const inside=doorOpen&&nz<=-5.35&&nz>-14.2&&Math.abs(nx)<5.5;
+      if((outside||doorway||inside)&&!blocked(nx,nz)){
+        player.position.x=nx;
+        player.position.z=nz;
+      }else{
+        if(!blocked(nx,player.position.z))player.position.x=nx;
+        if(!blocked(player.position.x,nz))player.position.z=nz;
+      }
+
+      player.rotation.y=Math.atan2(fx,fz);
+      walkClock+=dt*(runHeld?13:8);
+    }
   }
 
   velocityY-=12*dt;
@@ -848,12 +1085,20 @@ function animate(now){
   }
 
   const swing=moving?Math.sin(walkClock)*.55:0;
-  player.userData.legs[0].rotation.x=swing;
-  player.userData.legs[1].rotation.x=-swing;
-  player.userData.arms[0].rotation.x=-swing*.75;
-  player.userData.arms[1].rotation.x=swing*.75;
+  player.userData.legs[0].rotation.x=moving?swing:0;
+  player.userData.legs[1].rotation.x=moving?-swing:0;
+  if(experimentPhase!=='auto-demo'){
+    player.userData.arms[0].rotation.x=moving?-swing*.75:0;
+    player.userData.arms[1].rotation.x=moving?swing*.75:0;
+  }
   player.userData.torso.position.y=1.12+
     (moving?Math.abs(swing)*.018:0);
+
+  if(experimentPhase==='manual-walk' &&
+     player.position.distanceTo(experimentTarget)<2.45){
+    showManualControls();
+  }
+  updateAutoDemonstration(dt);
 
   const wasInside=insideLab;
   insideLab=player.position.z<-5.25;
@@ -939,6 +1184,7 @@ function start(){
     makeLab();
     player=makeCharacter();
     bookPanel=createBookUI();
+    createExperimentPanel();
     setupControls();
     resize();
     addEventListener('resize',resize);
