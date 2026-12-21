@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import './style.css';
 
 const $=id=>document.getElementById(id);
@@ -9,6 +10,10 @@ const ui={
 };
 
 let scene,camera,renderer,player,doorPivot;
+let characterMixer=null;
+let characterActions={};
+let activeCharacterAction=null;
+
 let moveX=0,moveY=0,runHeld=false;
 let cameraYaw=Math.PI,cameraPitch=.30,cameraZoom=6,cameraMode=0;
 let doorOpen=false,insideLab=false,onGround=true,velocityY=0;
@@ -272,6 +277,80 @@ function makeCharacter(){
   root.userData.arms=arms;
   root.userData.torso=torso;
   return root;
+}
+
+
+/* ANIMATED SAM CHARACTER */
+function loadAnimatedCharacter(){
+  const root=new THREE.Group();
+  root.position.set(0,0,5.5);
+  scene.add(root);
+
+  player=root;
+
+  const loader=new GLTFLoader();
+
+  loader.load(
+    '/models/casual-man.glb',
+    gltf=>{
+      const model=gltf.scene;
+
+      model.scale.setScalar(1);
+      model.position.set(0,0,0);
+
+      model.traverse(object=>{
+        if(object.isMesh){
+          object.castShadow=true;
+          object.receiveShadow=true;
+          if(object.material){
+            object.material.side=THREE.FrontSide;
+          }
+        }
+      });
+
+      root.add(model);
+
+      if(gltf.animations && gltf.animations.length){
+        characterMixer=new THREE.AnimationMixer(model);
+
+        for(const clip of gltf.animations){
+          const action=characterMixer.clipAction(clip);
+          characterActions[clip.name.toLowerCase()]=action;
+        }
+
+        playCharacterAnimation('idle');
+      }
+
+      root.userData.animatedModel=true;
+      message('SAM 3D CHARACTER LOADED');
+    },
+    undefined,
+    error=>{
+      console.warn('Sam GLB loading failed. Using fallback character.',error);
+      scene.remove(root);
+      loadAnimatedCharacter();
+      characterMixer=null;
+      characterActions={};
+    }
+  );
+
+  return root;
+}
+
+function playCharacterAnimation(name){
+  if(!characterMixer)return;
+
+  const next=characterActions[name] ||
+    characterActions[name==='run'?'walk':'idle'] ||
+    Object.values(characterActions)[0];
+
+  if(!next || next===activeCharacterAction)return;
+
+  next.reset();
+  next.fadeIn(.18);
+  if(activeCharacterAction)activeCharacterAction.fadeOut(.18);
+  next.play();
+  activeCharacterAction=next;
 }
 
 /* LAB SIGN */
@@ -1119,6 +1198,8 @@ function animate(now){
   const dt=Math.min((now-lastTime)/1000,.045);
   lastTime=now;
 
+  if(characterMixer)characterMixer.update(dt);
+
   let moving=false;
   const autoWalking=experimentPhase==='auto-travel';
 
@@ -1193,14 +1274,25 @@ function animate(now){
   }
 
   const swing=moving?Math.sin(walkClock)*.55:0;
-  player.userData.legs[0].rotation.x=moving?swing:0;
-  player.userData.legs[1].rotation.x=moving?-swing:0;
-  if(experimentPhase!=='auto-demo'){
-    player.userData.arms[0].rotation.x=moving?-swing*.75:0;
-    player.userData.arms[1].rotation.x=moving?swing*.75:0;
+
+  if(player.userData.animatedModel){
+    playCharacterAnimation(
+      moving?(runHeld?'run':'walk'):'idle'
+    );
+  }else if(player.userData.legs){
+    player.userData.legs[0].rotation.x=moving?swing:0;
+    player.userData.legs[1].rotation.x=moving?-swing:0;
+
+    if(experimentPhase!=='auto-demo' && player.userData.arms){
+      player.userData.arms[0].rotation.x=moving?-swing*.75:0;
+      player.userData.arms[1].rotation.x=moving?swing*.75:0;
+    }
+
+    if(player.userData.torso){
+      player.userData.torso.position.y=1.12+
+        (moving?Math.abs(swing)*.018:0);
+    }
   }
-  player.userData.torso.position.y=1.12+
-    (moving?Math.abs(swing)*.018:0);
 
   if(experimentPhase==='manual-walk' &&
      player.position.distanceTo(experimentTarget)<2.45){
