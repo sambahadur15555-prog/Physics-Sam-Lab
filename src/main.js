@@ -13,7 +13,7 @@ let moveX=0,moveY=0,runHeld=false;
 let cameraYaw=Math.PI,cameraPitch=.30,cameraZoom=6,cameraMode=0;
 let doorOpen=false,insideLab=false,onGround=true,velocityY=0;
 let lastTime=0,walkClock=0,messageTimer;
-const cameraModes=['REAR','FRONT','TOP','DRONE'];
+const cameraModes=['REAR','FRONT','TOP','DRONE','FIRST PERSON'];
 const colliders=[];
 const stations=[];
 let libraryPosition=new THREE.Vector3(4.25,0,-6.15);
@@ -67,10 +67,16 @@ function colliderBox(x,z,w,d){
 }
 function blocked(x,z){
   const r=.32;
-  return colliders.some(c=>
+  const wallHit=colliders.some(c=>
     x>c.minX-r&&x<c.maxX+r&&
     z>c.minZ-r&&z<c.maxZ+r
   );
+
+  // The doorway is blocked until the door is opened.
+  const closedDoor=!doorOpen &&
+    z>-4.55&&z<-3.65&&Math.abs(x)<1.30;
+
+  return wallHit||closedDoor;
 }
 
 /* WORLD */
@@ -190,7 +196,7 @@ function makeCharacter(){
   const legs=[],arms=[];
   for(const side of [-1,1]){
     const leg=new THREE.Group();
-    leg.position.set(side*.12,.91,0);
+    leg.position.set(side*.12,.80,0);
     root.add(leg);
     part(leg,new THREE.CapsuleGeometry(.105,.52,6,12),
       pants,0,-.31,0);
@@ -426,6 +432,8 @@ function makeLab(){
   // Front wall split to leave doorway
   box(scene,4.7,3.55,.30,'#d8e2e8',-3.65,1.78,-4.1,{material:wall});
   box(scene,4.7,3.55,.30,'#d8e2e8',3.65,1.78,-4.1,{material:wall});
+  colliderBox(-3.65,-4.1,4.7,.38);
+  colliderBox(3.65,-4.1,4.7,.38);
   box(scene,2.6,.58,.30,'#d8e2e8',0,3.28,-4.1,{material:wall});
 
   box(scene,.3,3.55,10.8,'#d8e2e8',-6,1.78,-9.5);
@@ -580,6 +588,7 @@ function createBookUI(){
 }
 let bookPanel;
 let experimentPanel;
+let experimentMarker=null;
 let activeExperimentStation=null;
 let experimentPhase='idle';
 let autoClock=0;
@@ -705,6 +714,40 @@ function showExperiment(){
   $('backExperiment').addEventListener('click',showExperimentMenu);
 }
 
+
+function createExperimentMarker(){
+  const g=new THREE.Group();
+  g.position.set(0,0,-11.25);
+
+  const ring=new THREE.Mesh(
+    new THREE.TorusGeometry(.48,.055,12,36),
+    new THREE.MeshStandardMaterial({
+      color:'#39d8ff',emissive:'#087da8',emissiveIntensity:1.2
+    })
+  );
+  ring.rotation.x=Math.PI/2;
+  ring.position.y=2.45;
+  g.add(ring);
+
+  const arrow=new THREE.Mesh(
+    new THREE.ConeGeometry(.22,.48,4),
+    new THREE.MeshStandardMaterial({
+      color:'#ffe36b',emissive:'#a87512',emissiveIntensity:.7
+    })
+  );
+  arrow.rotation.x=Math.PI;
+  arrow.position.y=2.05;
+  g.add(arrow);
+
+  const light=new THREE.PointLight('#35cfff',1.4,5);
+  light.position.y=2.5;
+  g.add(light);
+
+  scene.add(g);
+  g.visible=false;
+  return g;
+}
+
 function createExperimentPanel(){
   experimentPanel=document.createElement('div');
   experimentPanel.id='experimentPanel';
@@ -749,6 +792,8 @@ function beginExperiment(mode){
   moveX=moveY=0;
   runHeld=false;
 
+  if(experimentMarker)experimentMarker.visible=(mode==='manual');
+
   if(mode==='auto'){
     experimentPhase='auto-travel';
     doorOpen=true;
@@ -767,8 +812,8 @@ function beginExperiment(mode){
     experimentPhase='manual-walk';
     renderExperimentPanel(
       experimentHeader('MANUAL EXPERIMENT')+
-      `<div class="exp-narration">Use the joystick to walk to the Vernier Caliper table inside the lab. Open the lab door if it is closed.</div>
-       <p class="auto-hint">Walk towards the table marked VERNIER CALIPER. The apparatus controls will appear when you reach it.</p>`
+      `<div class="exp-narration">MANUAL WALK: First go to the lab entrance. Press OPEN LAB to open the door. Then walk inside towards the glowing blue marker above the Vernier Caliper table.</div>
+       <p class="auto-hint">The glowing marker shows your destination. Reach the table and the apparatus controls will appear automatically.</p>`
     );
   }
 }
@@ -895,6 +940,7 @@ function updateAutoDemonstration(dt){
 
 function stopExperiment(){
   experimentPhase='idle';
+  if(experimentMarker)experimentMarker.visible=false;
   moveX=moveY=0;
   runHeld=false;
   if(experimentPanel)experimentPanel.classList.add('hidden');
@@ -1048,7 +1094,7 @@ function animate(now){
       player.rotation.y=Math.PI;
       experimentPhase='auto-demo';
       autoClock=0;
-      autoStage=-1;
+      autoStage=0;
       renderAutoStage();
     }
   }else if(experimentPhase==='idle'||experimentPhase==='manual-walk'){
@@ -1057,7 +1103,7 @@ function animate(now){
     const speed=runHeld?5.0:2.8;
 
     if(moving){
-      const fx=Math.sin(cameraYaw)*forward+Math.cos(cameraYaw)*side;
+      const fx=-Math.sin(cameraYaw)*forward-Math.cos(cameraYaw)*side;
       const fz=-Math.cos(cameraYaw)*forward+Math.sin(cameraYaw)*side;
       const nx=player.position.x+fx*speed*dt;
       const nz=player.position.z+fz*speed*dt;
@@ -1082,6 +1128,15 @@ function animate(now){
   player.position.y+=velocityY*dt;
   if(player.position.y<=0){
     player.position.y=0;velocityY=0;onGround=true;
+  }
+
+  if(!moving&&(experimentPhase==='idle'||experimentPhase==='manual-walk')){
+    player.rotation.y=Math.atan2(-Math.sin(cameraYaw),-Math.cos(cameraYaw));
+  }
+
+  if(experimentMarker&&experimentMarker.visible){
+    experimentMarker.position.y=.10+Math.sin(now*.003)*.12;
+    experimentMarker.rotation.y=now*.0007;
   }
 
   const swing=moving?Math.sin(walkClock)*.55:0;
@@ -1116,6 +1171,8 @@ function animate(now){
     player.position.x,player.position.y+1.25,player.position.z
   );
   let camPos;
+  let lookTarget=target;
+
   if(cameraMode===0){
     const h=Math.cos(cameraPitch)*cameraZoom;
     camPos=new THREE.Vector3(
@@ -1131,15 +1188,31 @@ function animate(now){
   }else if(cameraMode===2){
     camPos=new THREE.Vector3(target.x,target.y+12,target.z+.01);
     camera.up.set(0,0,-1);
-  }else{
+  }else if(cameraMode===3){
     camPos=new THREE.Vector3(
       target.x+8,target.y+8,target.z+8
     );
     camera.up.set(0,1,0);
+  }else{
+    // First-person view: camera is placed at Sam's eye level.
+    camPos=new THREE.Vector3(
+      player.position.x,
+      player.position.y+1.66,
+      player.position.z
+    );
+    const pitch=cameraPitch-.30;
+    const direction=new THREE.Vector3(
+      -Math.sin(cameraYaw)*Math.cos(pitch),
+      Math.sin(pitch),
+      -Math.cos(cameraYaw)*Math.cos(pitch)
+    );
+    lookTarget=camPos.clone().add(direction.multiplyScalar(12));
   }
+
   if(cameraMode!==2)camera.up.set(0,1,0);
-  camera.position.lerp(camPos,.14);
-  camera.lookAt(target);
+  camera.position.lerp(camPos,cameraMode===4?1:.14);
+  if(cameraMode===4)camera.lookAt(lookTarget);
+  else camera.lookAt(target);
   renderer.render(scene,camera);
 }
 
@@ -1183,6 +1256,7 @@ function start(){
     makeEnvironment();
     makeLab();
     player=makeCharacter();
+    experimentMarker=createExperimentMarker();
     bookPanel=createBookUI();
     createExperimentPanel();
     setupControls();
