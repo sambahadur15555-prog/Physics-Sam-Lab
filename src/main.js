@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { buildCommercialWorld } from './commercial-world.js';
 import './style.css';
 
 const $=id=>document.getElementById(id);
@@ -285,7 +286,6 @@ function loadAnimatedCharacter(){
   const root=new THREE.Group();
   root.position.set(0,0,5.5);
   scene.add(root);
-
   player=root;
 
   const loader=new GLTFLoader();
@@ -295,42 +295,57 @@ function loadAnimatedCharacter(){
     gltf=>{
       const model=gltf.scene;
 
-      model.scale.setScalar(1);
-      model.position.set(0,0,0);
-
       model.traverse(object=>{
         if(object.isMesh){
           object.castShadow=true;
           object.receiveShadow=true;
-          if(object.material){
-            object.material.side=THREE.FrontSide;
-          }
         }
       });
+
+      // Automatically scale the model to a human-sized height.
+      model.scale.setScalar(1);
+      model.updateMatrixWorld(true);
+
+      const initialBounds=new THREE.Box3().setFromObject(model);
+      const initialSize=initialBounds.getSize(new THREE.Vector3());
+
+      if(initialSize.y>0){
+        model.scale.multiplyScalar(1.78/initialSize.y);
+      }
+
+      model.updateMatrixWorld(true);
+      const finalBounds=new THREE.Box3().setFromObject(model);
+      model.position.y-=finalBounds.min.y;
 
       root.add(model);
 
       if(gltf.animations && gltf.animations.length){
         characterMixer=new THREE.AnimationMixer(model);
+        characterActions={};
+        activeCharacterAction=null;
 
         for(const clip of gltf.animations){
-          const action=characterMixer.clipAction(clip);
-          characterActions[clip.name.toLowerCase()]=action;
+          const key=clip.name.toLowerCase().trim();
+          characterActions[key]=characterMixer.clipAction(clip);
         }
 
         playCharacterAnimation('idle');
       }
 
       root.userData.animatedModel=true;
-      message('SAM 3D CHARACTER LOADED');
+      message('ANIMATED SAM CHARACTER READY');
     },
     undefined,
     error=>{
-      console.warn('Sam GLB loading failed. Using fallback character.',error);
+      console.error('GLB loading failed:',error);
       scene.remove(root);
-      loadAnimatedCharacter();
       characterMixer=null;
       characterActions={};
+      activeCharacterAction=null;
+
+      // Use the procedural character as a real fallback.
+      player=makeCharacter();
+      message('SAM CHARACTER FALLBACK MODE');
     }
   );
 
@@ -347,8 +362,8 @@ function playCharacterAnimation(name){
   if(!next || next===activeCharacterAction)return;
 
   next.reset();
-  next.fadeIn(.18);
-  if(activeCharacterAction)activeCharacterAction.fadeOut(.18);
+  next.fadeIn(.2);
+  if(activeCharacterAction)activeCharacterAction.fadeOut(.2);
   next.play();
   activeCharacterAction=next;
 }
@@ -1402,8 +1417,9 @@ function start(){
 
     makeGround();
     makeEnvironment();
+    buildCommercialWorld(THREE,scene);
     makeLab();
-    player=makeCharacter();
+    loadAnimatedCharacter();
     experimentMarker=createExperimentMarker();
     bookPanel=createBookUI();
     createExperimentPanel();
