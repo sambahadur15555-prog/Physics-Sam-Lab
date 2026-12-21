@@ -327,7 +327,7 @@ function loadAnimatedCharacter(){
 
       // Correct the model's forward direction.
       // Movement rotation expects the character to face +Z.
-      model.rotation.y=Math.PI;
+      model.rotation.y=0;
 
       root.add(model);
 
